@@ -3,7 +3,7 @@
 Page parodique autour d'un gros bouton rouge qui supplie qu'on ne le clique pas. Chaque clic déclenche un gag, l'absurdité monte jusqu'à une chute. On va au bout uniquement en cliquant (ou en touchant l'écran), en 4 à 5 minutes environ.
 
 Ordre des gags :
-1. **Le refus** : tout se fige, le bouton fuit deux fois, se déguise en bouton « Quitter », fait semblant de fermer la page, puis appelle deux renforts casqués.
+1. **Le refus** : tout se fige, le bouton fuit deux fois, se déguise en bouton « Quitter » et fait semblant de fermer la page. Vient ensuite une course-poursuite : il glisse sur toute la page, fait semblant d'abandonner, repart deux fois plus vite (« Tu dois être super nul à Rocket League, vu ta lenteur. ») et finit essoufflé. Puis il appelle deux renforts casqués.
 2. **La bureaucratie** : confirmation, biscuits (refus en 47 étapes), CAPTCHA où toutes les cases contiennent un bouton rouge, notification déguisée en « Fermer ».
 3. **La défaite** : « Vous avez perdu » (contestable), faux gain du millionième visiteur, cache-cache (le bouton se cache dans l'avatar).
 4. **La technique** : mise à jour qui retombe de 99 % à 3 %, passage en 1998, erreurs en cascade, faux plantage, page rechargée à l'envers.
@@ -11,7 +11,7 @@ Ordre des gags :
 
 Vient ensuite la chute, puis un bilan avec une scène après le générique.
 
-Trash talk : poli quand il parle, le bouton se lâche dans un chat façon jeu en ligne (« Ça se voit que t'es un joueur de Rocket League. »). Il réagit aux gags, au clic frénétique, à l'inactivité, au clic droit, à Échap, au changement d'onglet et à la coupure du son. Le bilan donne un rang de joueur.
+Trash talk : poli quand il parle, le bouton se lâche dans un chat façon jeu en ligne (« Ça se voit que t'es un joueur de Rocket League. »). Il réagit aux gags, au clic frénétique, à l'inactivité, au clic droit, à Échap, au changement d'onglet et à la coupure du son. D'autres « joueurs » passent dans le chat (les stagiaires, Cousin_Kevin, ta souris, le Wi-Fi du voisin). Le bouton y écrit aussi en ton nom et lance un vote d'exclusion truqué contre toi. On peut lui répondre avec des messages rapides, mais en cas de spam le chat se bloque 3 secondes. Après 30 secondes d'inactivité, un curseur fantôme vient cliquer à ta place. Une vingtaine de succès se débloquent en route, tous sauf « Ne pas cliquer ». Le bilan donne un rang de joueur.
 
 Trolls de fond : le titre de l'onglet change au fil des gags (et supplie quand on change d'onglet), le compteur commente le nombre de clics, le clic droit compte aussi, la touche Échap est moquée, et le bouton tremble quand la souris s'approche.
 

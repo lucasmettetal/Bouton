@@ -15,19 +15,41 @@
   const ctx = cv.getContext('2d');
   let W = 0;
   let H = 0;
+  let DPR = 1;
+  let MAX = 800;
+  // Les particules n'ont pas besoin d'une netteté « Retina » : densité plafonnée à 1,5.
   function resize() {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    DPR = Math.min(1.5, window.devicePixelRatio || 1);
     W = window.innerWidth;
     H = window.innerHeight;
-    cv.width = Math.round(W * dpr);
-    cv.height = Math.round(H * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    MAX = W < 640 ? 380 : 800;
+    cv.width = Math.round(W * DPR);
+    cv.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   }
   resize();
   window.addEventListener('resize', resize);
 
+  // Fumée : un dégradé pré-calculé par couleur, réutilisé comme image.
+  const sprites = new Map();
+  function smokeSprite(color) {
+    let c = sprites.get(color);
+    if (!c) {
+      c = document.createElement('canvas');
+      c.width = 64;
+      c.height = 64;
+      const g = c.getContext('2d');
+      const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, color);
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr;
+      g.fillRect(0, 0, 64, 64);
+      sprites.set(color, c);
+    }
+    return c;
+  }
+
   const parts = [];
-  const MAX = 900;
   let running = false;
   let frozen = false;
   let last = 0;
@@ -46,19 +68,20 @@
     }
     if (p.shape === 'smoke') {
       const r = p.size * (1 + (1 - p.life / p.life0) * p.grow);
-      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
-      g.addColorStop(0, p.color);
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = g;
+      ctx.drawImage(smokeSprite(p.color), p.x - r, p.y - r, r * 2, r * 2);
+      return;
+    }
+    ctx.fillStyle = p.color;
+    if (p.shape === 'circle') {
       ctx.beginPath();
-      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
       ctx.fill();
       return;
     }
-    ctx.save();
-    ctx.translate(p.x, p.y);
-    ctx.rotate(p.rot);
-    ctx.fillStyle = p.color;
+    // Rotation par matrice directe : moins coûteux que save/translate/rotate/restore.
+    const c = Math.cos(p.rot) * DPR;
+    const s = Math.sin(p.rot) * DPR;
+    ctx.setTransform(c, s, -s, c, p.x * DPR, p.y * DPR);
     if (p.shape === 'rect') {
       const flip = Math.abs(Math.cos(p.rot * 2.3));
       ctx.fillRect(-p.size / 2, -p.size * 0.32 * flip - 0.5, p.size, p.size * 0.64 * flip + 1);
@@ -72,12 +95,8 @@
       }
       ctx.closePath();
       ctx.fill();
-    } else {
-      ctx.beginPath();
-      ctx.arc(0, 0, p.size, 0, Math.PI * 2);
-      ctx.fill();
     }
-    ctx.restore();
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   }
 
   function loop(t) {
@@ -287,7 +306,8 @@
         return;
       }
       const r = el.getBoundingClientRect();
-      const n = 9;
+      // 7 secteurs = 14 éclats : chaque éclat est une copie de la page, on en garde peu.
+      const n = W < 640 ? 5 : 7;
       const angles = Array.from({ length: n }, (_, i) => (i / n) * Math.PI * 2 + rand(-0.25, 0.25));
       const inner = angles.map((a) => [x + Math.cos(a) * rand(70, 150), y + Math.sin(a) * rand(70, 150)]);
       const far = Math.hypot(W, H) * 1.5;
@@ -311,7 +331,7 @@
         const c = el.cloneNode(true);
         c.removeAttribute('id');
         c.querySelectorAll('[id],[data-count],[data-sweep]').forEach((q) => { q.removeAttribute('id'); q.removeAttribute('data-count'); q.removeAttribute('data-sweep'); });
-        Object.assign(c.style, { position: 'absolute', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', margin: '0' });
+        Object.assign(c.style, { position: 'absolute', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', margin: '0', contain: 'layout style paint' });
         w.append(c);
         box.append(w);
         const dx = (poly.c[0] - x) * rand(0.15, 0.35);
@@ -383,7 +403,24 @@
     canvas.height = size * dpr;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const R = size * 0.44;
-    const N = 3200;
+    const N = W < 640 ? 1800 : 2400;
+    // Lueur des villes et dégradés : calculés une seule fois.
+    const glow = document.createElement('canvas');
+    glow.width = 32;
+    glow.height = 32;
+    const gg = glow.getContext('2d');
+    const gr = gg.createRadialGradient(16, 16, 0, 16, 16, 16);
+    gr.addColorStop(0, 'rgba(255,180,58,1)');
+    gr.addColorStop(1, 'rgba(255,180,58,0)');
+    gg.fillStyle = gr;
+    gg.fillRect(0, 0, 32, 32);
+    const halo = g.createRadialGradient(size / 2, size / 2, R * 0.9, size / 2, size / 2, R * 1.25);
+    halo.addColorStop(0, 'rgba(70,120,255,.18)');
+    halo.addColorStop(1, 'rgba(0,0,0,0)');
+    const rim = g.createRadialGradient(size / 2, size / 2, R * 0.96, size / 2, size / 2, R * 1.06);
+    rim.addColorStop(0, 'rgba(90,150,255,0)');
+    rim.addColorStop(0.5, 'rgba(90,150,255,.35)');
+    rim.addColorStop(1, 'rgba(90,150,255,0)');
     const pts = [];
     const golden = Math.PI * (3 - Math.sqrt(5));
     const deg = Math.PI / 180;
@@ -429,9 +466,6 @@
       g.clearRect(0, 0, size, size);
       const cx = size / 2;
       const cy = size / 2;
-      const halo = g.createRadialGradient(cx, cy, R * 0.9, cx, cy, R * 1.25);
-      halo.addColorStop(0, 'rgba(70,120,255,.18)');
-      halo.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = halo;
       g.fillRect(0, 0, size, size);
       g.fillStyle = '#05070f';
@@ -456,11 +490,8 @@
           const lit = p.lit * p.bright;
           if (lit > 0.02) {
             g.globalCompositeOperation = 'lighter';
-            g.globalAlpha = 0.22 * lit * depth;
-            g.fillStyle = '#ffb43a';
-            g.beginPath();
-            g.arc(px, py, 4.5, 0, Math.PI * 2);
-            g.fill();
+            g.globalAlpha = 0.3 * lit * depth;
+            g.drawImage(glow, px - 5, py - 5, 10, 10);
             g.globalAlpha = 0.9 * lit * depth;
             g.fillStyle = '#fff3c4';
             g.fillRect(px - 1.1, py - 1.1, 2.2, 2.2);
@@ -482,10 +513,6 @@
       }
       g.globalAlpha = 1;
       // Liseré d'atmosphère
-      const rim = g.createRadialGradient(cx, cy, R * 0.96, cx, cy, R * 1.06);
-      rim.addColorStop(0, 'rgba(90,150,255,0)');
-      rim.addColorStop(0.5, 'rgba(90,150,255,.35)');
-      rim.addColorStop(1, 'rgba(90,150,255,0)');
       g.fillStyle = rim;
       g.beginPath();
       g.arc(cx, cy, R * 1.06, 0, Math.PI * 2);

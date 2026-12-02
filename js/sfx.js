@@ -32,8 +32,8 @@
     return ctx;
   }
 
-  // Le son ne démarre qu'après un geste de l'utilisateur.
-  const unlock = () => { getCtx(); };
+  // Le son ne démarre qu'après un geste de l'utilisateur (et jamais en mode muet).
+  const unlock = () => { if (!muted) getCtx(); };
   window.addEventListener('pointerdown', unlock, { passive: true });
   window.addEventListener('keydown', unlock);
 
@@ -44,8 +44,9 @@
   }
 
   function tone(o) {
+    if (muted) return;
     const c = getCtx();
-    if (!c || muted) return;
+    if (!c) return;
     const t = c.currentTime + (o.at || 0);
     const osc = c.createOscillator();
     const g = c.createGain();
@@ -78,8 +79,9 @@
   }
 
   function noise(o) {
+    if (muted) return;
     const c = getCtx();
-    if (!c || muted) return;
+    if (!c) return;
     const t = c.currentTime + (o.at || 0);
     const src = c.createBufferSource();
     src.buffer = noiseBuf;
@@ -229,6 +231,12 @@
       tone({ f: 1250, d: 0.05, v: 0.07 });
       tone({ f: 1660, d: 0.07, v: 0.06, at: 0.06 });
     },
+    // Succès débloqué.
+    achievement() {
+      tone({ type: 'triangle', f: 784, d: 0.12, v: 0.11 });
+      tone({ type: 'triangle', f: 1175, d: 0.35, v: 0.11, at: 0.1 });
+      tone({ f: 2350, d: 0.25, v: 0.04, at: 0.1 });
+    },
     sparkle() {
       for (let i = 0; i < 7; i++) tone({ f: 1600 + Math.random() * 2400, d: 0.22, v: 0.045, at: i * 0.045 });
     },
@@ -255,6 +263,7 @@
 
   // Boucles : ventilateur surchargé (hum) ou grondement (rumble).
   function loop(name) {
+    if (muted) return () => {};
     const c = getCtx();
     if (!c || (name !== 'hum' && name !== 'rumble')) return () => {};
     const deep = name === 'rumble';
@@ -303,6 +312,7 @@
     stopLoops() { Array.from(loops).forEach((s) => s()); },
     setMuted(m) {
       muted = !!m;
+      if (!muted && navigator.userActivation && navigator.userActivation.isActive) getCtx();
       if (master && ctx) master.gain.setTargetAtTime(muted ? 0 : VOLUME, ctx.currentTime, 0.02);
     },
     isMuted() { return muted; },

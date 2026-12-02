@@ -29,6 +29,7 @@
     return {
       step: 'freeze', busy: false, clicks: 0, t0: 0, tEnd: 0, guards: 0, cousins: 0, notifStep: 0, flags: {},
       clickTimes: [], lastClickAt: 0, lastTaunt: 0,
+      ach: new Set(), qcTimes: [], autoClicks: 0, unread: 0,
     };
   }
 
@@ -45,6 +46,7 @@
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { document.title = 'Reviens ! Je plaisantais'; return; }
     document.title = baseTitle;
+    if (G) G.unread = 0;
     if (G && G.clicks > 0 && !G.flags.away && !G.busy && !screenOpen() && G.step !== 'replay') {
       G.flags.away = true;
       say('Vous étiez parti ? J’ai cru que vous me cliquiez dessus en cachette.', 'worried');
@@ -75,7 +77,19 @@
     // Clic frénétique : 3 clics en moins de 1,2 s.
     G.clickTimes.push(now);
     if (G.clickTimes.length > 3) G.clickTimes.shift();
-    if (G.clickTimes.length === 3 && now - G.clickTimes[0] < 1200 && now - G.lastTaunt > 5000) taunt('spam');
+    if (G.clickTimes.length === 3 && now - G.clickTimes[0] < 1200) {
+      achieve('spam');
+      if (now - G.lastTaunt > 5000) taunt('spam');
+    }
+    // Paliers : succès et la souris qui finit par se plaindre dans le chat.
+    const n = G.clicks;
+    if (n === 1) achieve('first');
+    if (n === 10) achieve('c10');
+    if (n === 25) achieve('c25');
+    if (n === 50) achieve('c50');
+    if (n === 20) later(() => { sys('Ta_Souris a rejoint la partie.'); later(() => chatAs('Ta_Souris', 'il me clique dessus depuis tout à l’heure. Aidez-moi.', 'p-souris'), 900); }, 600);
+    if (n === 42) later(() => { chatAs('Ta_Souris', 'je démissionne.', 'p-souris'); later(() => sys('Ta_Souris a quitté la partie.'), 700); }, 600);
+    if (n === 52) later(() => { sys('Ta_Souris a rejoint la partie.'); later(() => chatAs('Ta_Souris', 'je suis revenue. J’avais oublié que j’étais branchée.', 'p-souris'), 900); }, 600);
   }
 
   /* ---------- Le chat : le bouton y est beaucoup moins poli ---------- */
@@ -103,6 +117,22 @@
       'Tu cliques comme t’appuies sur le turbo dans Mario Kart : en boucle.',
       'Ça clique comme ça spamme l’ulti dans LoL : sans viser.',
       'Tu tapes comme si le bouton t’avait volé ta kill.',
+      'T’as le placement de viseur d’une chaise de bureau.',
+      'Ton ratio, c’est 0 victoire pour beaucoup trop de clics.',
+      'T’es plus suspect qu’un imposteur dans Among Us.',
+      'Même Link lit les panneaux avant de foncer.',
+      'Git gud. C’est pas moi qui le dis, c’est Dark Souls.',
+      'Tu joues comme on fait des passes à l’adversaire dans FIFA.',
+      'Ton attention dure moins qu’une partie de Subway Surfers.',
+      'T’es le genre à lancer une Pokéball sur un dresseur.',
+      'Tu spammes le même coup comme dans Smash. Ça marche pas sur moi.',
+      'Va toucher de l’herbe. Pas moi : de l’herbe.',
+      'Je parie que tu laisses tes coéquipiers seuls au fond du terrain.',
+      'T’es sûr que t’es pas un bot ? Parce que même eux lisent les règles.',
+      'Tu cliques comme on construit dans Minecraft : sans plan et en hauteur.',
+      'Je joue contre toi avec un seul pixel. Et je gagne.',
+      'Je te mettrais bien en sourdine, mais tu fais pas de bruit. Tu cliques.',
+      'Tu speedrunnes ma patience. Record du monde.',
     ],
     spam: [
       'Spam clic détecté. Ça se voit que t’es un joueur de Rocket League.',
@@ -111,6 +141,9 @@
       'Calme-toi, c’est pas la finale des mondiaux.',
       'Arrête de spammer, tu vas réveiller le serveur.',
       'Ce rythme-là, c’est du Guitar Hero en mode expert.',
+      'Quel arrêt ! Quel arrêt ! Quel arrêt !',
+      'Tu cliques comme si ta connexion allait couper.',
+      'Clic, clic, clic. T’es un métronome ou un joueur ?',
     ],
     idle: [
       'AFK ? Tu vas te faire kick de la partie.',
@@ -119,26 +152,168 @@
       'Tu réfléchis ? Première fois que je vois ça.',
       'Allô ? T’as lag ?',
       'Tu fais le mort ? Ça marche pas sur moi, j’ai pas d’yeux.',
+      'Tu lis les dialogues ? Personne fait ça.',
+      'Si tu cliques pas dans 10 secondes, je le fais à ta place. Je rigole pas.',
+      'Ton écran s’est mis en veille ou c’est toi ?',
     ],
   };
   const usedTaunts = new Set();
 
-  function chatLine(html, cls = '') {
+  function chatLine(html, cls = '', life = 7000) {
     const log = $('#chat');
     const line = UI.el(`<p class="chat-line ${cls}">${html}</p>`);
     log.append(line);
+    const max = window.innerWidth < 640 ? 3 : 5;
     const lines = $$('.chat-line', log);
-    if (lines.length > 4) lines.slice(0, lines.length - 4).forEach((l) => l.remove());
-    later(() => { line.classList.add('out'); later(() => line.remove(), 500); }, 7000);
+    if (lines.length > max) lines.slice(0, lines.length - max).forEach((l) => l.remove());
+    if (life) later(() => { line.classList.add('out'); later(() => line.remove(), 500); }, life);
+    // Onglet en arrière-plan : le titre annonce des messages non lus.
+    if (document.hidden) { G.unread = (G.unread || 0) + 1; document.title = `(${G.unread}) Le bouton t’a écrit`; }
+    return line;
+  }
+  function joined() {
+    if (G.flags.chatJoined) return;
+    G.flags.chatJoined = true;
+    chatLine('Le bouton a rejoint la partie.', 'sys');
+    $('#quickchat').hidden = false;
   }
   function chat(text) {
-    if (!G.flags.chatJoined) {
-      G.flags.chatJoined = true;
-      chatLine('Le bouton a rejoint la partie.', 'sys');
-    }
-    chatLine(`<span class="ch">[Tous]</span> <b>Bouton</b> : ${text}`);
+    joined();
+    chatLine(`<span class="ch">[Tous]</span> <b class="p-bouton">Bouton</b> : ${text}`);
     G.lastTaunt = performance.now();
     play('chat');
+  }
+  // Les autres « joueurs » du chat.
+  function chatAs(name, text, cls, channel = 'Tous') {
+    joined();
+    chatLine(`<span class="ch">[${channel}]</span> <b class="${cls}">${name}</b> : ${text}`);
+    play('chat');
+  }
+  function sys(text) {
+    joined();
+    chatLine(text, 'sys');
+  }
+
+  /* ---------- Succès à débloquer ---------- */
+  const ACH = {
+    first: ['Premier pas', 'Cliquer sur un bouton qui demande de ne pas cliquer.'],
+    rl: ['Recalé de Rocket League', 'Se faire traiter de lent par un bouton.'],
+    caught: ['Course-poursuite', 'Attraper le bouton. Quand il l’a bien voulu.'],
+    c10: ['Désobéissance civile', '10 clics interdits.'],
+    c25: ['Tendinite, niveau 1', '25 clics interdits.'],
+    c50: ['Ta souris démissionne', '50 clics interdits.'],
+    spam: ['Doigts de fée', 'Trois clics en moins d’une seconde. Pour rien.'],
+    right: ['Mauvais côté', 'Faire un clic droit sur le bouton.'],
+    esc: ['Évasion ratée', 'Appuyer sur Échap. Ça n’a rien fait.'],
+    afk: ['AFK professionnel', 'Ne rien faire pendant 18 secondes.'],
+    lost: ['Mauvais perdant', 'Perdre, puis contester.'],
+    ad: ['Victime du marketing', 'Réclamer un prix sur une pub.'],
+    seek: ['Œil de lynx', 'Trouver le bouton caché.'],
+    crash: ['Démolisseur', 'Faire planter une page entière.'],
+    family: ['Réunion de famille dispersée', 'Envoyer tous les cousins en vacances.'],
+    arson: ['Pompier pyromane', 'Accélérer une autodestruction en appuyant sur Annuler.'],
+    monk: ['Patience de moine', 'Tenir 5 secondes sans cliquer.'],
+    noself: ['Zéro self-control', 'Ne pas tenir 5 secondes.'],
+    chatban: ['Chat désactivé', 'Spammer les messages rapides.'],
+    vote: ['Démocratie', 'Voter contre son exclusion. Perdre quand même.'],
+    ai: ['Joué par l’IA', 'Laisser le curseur cliquer à votre place.'],
+    internet: ['Panne mondiale', 'Éteindre Internet. Rareté : 0,01 % des joueurs.'],
+  };
+  const TROPHY = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="#ffd84a" d="M6 3h12v3h3v2a5 5 0 0 1-4.6 5A6 6 0 0 1 13 16v3h4v2H7v-2h4v-3a6 6 0 0 1-3.4-3A5 5 0 0 1 3 8V6h3zm0 5V8H5a3 3 0 0 0 1.4 2.5zm12 0v2.5A3 3 0 0 0 19 8z"/></svg>';
+  function achieve(id) {
+    if (!G || !ACH[id] || G.ach.has(id)) return;
+    G.ach.add(id);
+    const [title, desc] = ACH[id];
+    const box = $('#achievements');
+    const a = UI.el(`<div class="ach">${TROPHY}<span><small>Succès débloqué</small><b>${title}</b><em>${desc}</em></span></div>`);
+    box.append(a);
+    $$('.ach', box).slice(0, -2).forEach((x) => x.remove());
+    play('achievement');
+    later(() => { a.classList.add('out'); later(() => a.remove(), 450); }, 4200);
+  }
+
+  /* ---------- Messages rapides (on peut répondre au bouton… mal) ---------- */
+  const QC = {
+    gg: ['Bien joué !', ['Je sais.', 'Ironie détectée.', 'Merci. J’aimerais pouvoir en dire autant.', 'Bien joué toi-même. Ah non, pardon.']],
+    sorry: ['Désolé !', ['Excuses refusées.', 'Désolé de cliquer ? Alors arrête.', 'Ton « désolé » a été envoyé à la corbeille.', 'Tu dis ça à chaque partie.']],
+    save: ['Quel arrêt !', ['Quel arrêt ! Quel arrêt ! Quel arrêt !', 'Y a pas eu d’arrêt. Y a eu un clic.', 'Le seul arrêt ici, c’est ma patience.']],
+    calc: ['Calculé.', ['Rien n’est calculé chez toi.', 'Calculé ? T’as pas eu la moyenne en calcul.', 'Calculé comme tes rotations.']],
+  };
+  function onQuickChat(key) {
+    const now = performance.now();
+    G.qcTimes.push(now);
+    if (G.qcTimes.length > 3) G.qcTimes.shift();
+    chatAs('Vous', QC[key][0], 'p-vous');
+    if (G.qcTimes.length === 3 && now - G.qcTimes[0] < 2500) {
+      // Comme dans les vrais jeux : trop de messages, chat bloqué.
+      G.qcTimes = [];
+      $$('#quickchat button').forEach((b) => { b.disabled = true; });
+      later(() => { sys('Chat désactivé pendant 3 secondes.'); achieve('chatban'); }, 250);
+      later(() => chat('Même le chat en a marre de toi.'), 900);
+      later(() => $$('#quickchat button').forEach((b) => { b.disabled = false; }), 3200);
+      return;
+    }
+    const pool = QC[key][1];
+    later(() => chat(pool[Math.floor(Math.random() * pool.length)]), 700);
+  }
+
+  /* ---------- Vote d'exclusion (truqué) ---------- */
+  function voteKick() {
+    sys('Bouton a lancé un vote d’exclusion contre Vous.');
+    play('ding');
+    let done = false;
+    const t = UI.toast(`<div class="toast-head"><b>Vote d’exclusion</b></div>
+      <p class="toast-msg">Expulser « Vous » de la partie ?</p>
+      <p class="vote-count" id="vote-count">Oui : 1 · Non : 0</p>
+      <div class="toast-actions"><button class="btn btn-sm" type="button" data-count data-v="oui">Oui</button><button class="btn btn-sm btn-primary" type="button" data-count data-v="non">Non</button></div>`, { cls: 'vote' });
+    const end = (msg) => {
+      if (done) return;
+      done = true;
+      t.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+      later(() => { sys(msg); UI.dropToast(t); }, 1400);
+    };
+    t.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-v]');
+      if (!b || done) return;
+      achieve('vote');
+      $('#vote-count', t).textContent = fr('Oui : 2 · Non : 0');
+      if (b.dataset.v === 'non') chat('Ton « Non » a été compté comme un « Oui ». Problème de câblage.');
+      else chat('Tu votes contre toi-même ? Respect.');
+      end('Exclusion refusée par l’arbitre (c’est le bouton). Il a besoin de quelqu’un à qui parler.');
+    });
+    later(() => end('Vote expiré. Oui : 1, Non : 0. Exclusion refusée quand même : on s’amusait.'), 8000);
+  }
+
+  /* ---------- Le curseur fantôme : il clique à votre place si vous traînez ---------- */
+  const AUTO_OK = new Set(['flee1', 'flee2', 'disguise', 'unmask', 'chase', 'chaseStop', 'chaseTired', 'reinforcements', 'cookies', 'captcha', 'notification', 'lost',
+    'visitor', 'hide', 'update', 'accelerate', 'errors', 'colors', 'crash', 'unmirror', 'gravity', 'cousins', 'selfDestruct', 'deal',
+    'fakeEnd', 'lostAgain', 'grow1', 'grow2', 'grow3', 'finale']);
+  async function ghostClick() {
+    G.autoClicks++;
+    G.lastClickAt = performance.now();
+    const cur = UI.el(`<div class="fake-cursor" aria-hidden="true"><svg viewBox="0 0 24 24" width="34" height="34"><path d="M4 2l15 11-6.5 1.2 3.8 7.4-2.9 1.4-3.7-7.4L4 20z" fill="#fff" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/></svg></div>`);
+    $('#fx-layer').append(cur);
+    const [tx, ty] = dc();
+    chat('Puisque t’es AFK, je clique à ta place.');
+    if (UI.rm) {
+      Object.assign(cur.style, { left: tx + 'px', top: ty + 'px' });
+      await sleep(700);
+    } else {
+      Object.assign(cur.style, { left: (window.innerWidth - 50) + 'px', top: (window.innerHeight - 60) + 'px' });
+      cur.animate([{ transform: 'translate(0, 0)' }, { transform: `translate(${tx - window.innerWidth + 50}px, ${ty - window.innerHeight + 60}px)` }],
+        { duration: 1000, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'forwards' });
+      await sleep(1050);
+    }
+    cur.classList.add('clicking');
+    play('ui');
+    await sleep(160);
+    if (AUTO_OK.has(G.step) && !G.busy && !UI.topWin() && !screenOpen()) {
+      addClick();
+      achieve('ai');
+      onBig();
+      later(() => chat('Le clic compte pour toi. De rien.'), 2200);
+    }
+    later(() => cur.remove(), 700);
   }
   function taunt(kind) {
     const pool = TAUNTS[kind];
@@ -183,6 +358,7 @@
       addClick();
       play('refuse');
       bubble(big(), 'Clic droit ? Ça compte aussi.');
+      achieve('right');
       if (!G.flags.rightTaunt) { G.flags.rightTaunt = true; chat('Clic droit ? Ça se voit que t’es un joueur de LoL.'); }
     });
   }
@@ -268,13 +444,22 @@
 
   /* ================= Aiguillage des clics sur le gros bouton ================= */
   const STEPS = {
-    freeze: freezeBeat, flee1, flee2, disguise, unmask, reinforcements, guards: afterGuards, cookies, captcha,
+    freeze: freezeBeat, flee1, flee2, disguise, unmask,
+    chase: chaseStart, chaseRun: chaseMiss, chaseRun2: chaseMiss, chaseStop: chaseRestart, chaseTired: chaseCaught,
+    reinforcements, guards: afterGuards, cookies, captcha,
     notification, lost, visitor, hide: hideSeek, update, accelerate, errors, colors: colorsBack, crash, unmirror,
     gravity, cousins, cousinsWait, selfDestruct, selfdRunning, deal, dealRunning: dealBroken, fakeEnd, lostAgain,
     grow1, grow2, grow3, finale, replay,
   };
   async function onBig() {
-    if (G.busy) return;
+    if (G.busy) {
+      // Le bouton est en pleine animation : il le fait savoir, plutôt que d'ignorer le clic.
+      const b = big();
+      if (b && !b.classList.contains('gone')) { UI.bump(b, 'shake'); play('tick'); }
+      const now = performance.now();
+      if (now - (G.busyNote || 0) > 6000 && b) { G.busyNote = now; bubble(b, 'Attends, je joue mon animation.', 1800); }
+      return;
+    }
     const fn = STEPS[G.step];
     if (!fn) return;
     const w = UI.topWin();
@@ -387,6 +572,163 @@
     focusBig();
     say('Je plaisante. Personne ne quitte. Un bouton « Quitter » avec une moustache, il fallait s’en douter.', 'proud');
     chat('Rage quit refusé.');
+    G.step = 'chase';
+  }
+
+  /* ---------- La course-poursuite ---------- */
+  const CHASE_MISS = [
+    'Raté.', 'T’as visé où, là ?', 'Whiff.', 'Même un bot d’entraînement toucherait ça.', 'Ton aim, c’est une légende urbaine.',
+    'Encore raté. Tu joues au pied ?', 'Trop lent, trop prévisible.', 'Je te vois venir à trois kilomètres.',
+  ];
+  const canHover = window.matchMedia && window.matchMedia('(hover: hover)').matches;
+  document.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || !G) return;
+    G.pointer = [e.clientX, e.clientY];
+    // Il fait semblant d'avoir abandonné… et repart dès que la souris s'approche à nouveau.
+    if (G.step === 'chaseStop' && !G.busy) {
+      const [cx, cy] = dc();
+      const d = Math.hypot(cx - e.clientX, cy - e.clientY);
+      if (d > 150) G.wasFar = true;
+      if (G.wasFar && d < 95 && performance.now() - G.stopAt > 900) chaseRestart();
+    }
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (!G || !['chaseRun', 'chaseRun2'].includes(G.step) || e.target.closest('#big')) return;
+    missPop(e.clientX, e.clientY);
+  });
+
+  function missPop(x, y) {
+    const m = UI.el('<span class="miss-pop" aria-hidden="true">Raté !</span>');
+    Object.assign(m.style, { left: x + 'px', top: y + 'px' });
+    $('#fx-layer').append(m);
+    later(() => m.remove(), 800);
+    play('tick');
+  }
+  function chaseMissTaunt() {
+    const now = performance.now();
+    if (now - (G.chaseTaunt || 0) < 2200) return;
+    G.chaseTaunt = now;
+    chat(CHASE_MISS[Math.floor(Math.random() * CHASE_MISS.length)]);
+  }
+
+  // Le bouton glisse sur toute la page ; sur PC, il s'écarte de la souris.
+  function startRun(speedMul, dur, onEnd) {
+    const b = big();
+    const r0 = b.getBoundingClientRect();
+    b.classList.add('chasing');
+    let x = r0.left;
+    let y = r0.top;
+    b.style.transform = `translate(${x}px, ${y}px)`;
+    const scale = Math.max(0.55, Math.min(1.2, Math.min(window.innerWidth, window.innerHeight) / 800));
+    const speed = 430 * speedMul * scale;
+    let ang = Math.random() * Math.PI * 2;
+    let vx = Math.cos(ang) * speed;
+    let vy = Math.sin(ang) * speed;
+    const t0 = performance.now();
+    let last = t0;
+    let lastJump = t0;
+    const runId = (G.runId = (G.runId || 0) + 1);
+    const frame = (t) => {
+      if (G.runId !== runId || !b.isConnected) return;
+      const dt = Math.min(0.05, (t - last) / 1000);
+      last = t;
+      const bw = b.offsetWidth;
+      const bh = b.offsetHeight;
+      const minX = 6;
+      const minY = 60;
+      const maxX = Math.max(minX, window.innerWidth - bw - 6);
+      const maxY = Math.max(minY, window.innerHeight - bh - 6);
+      if (UI.rm) {
+        // Mouvements réduits : il se téléporte au lieu de glisser.
+        if (t - lastJump > 1400) { lastJump = t; x = minX + Math.random() * (maxX - minX); y = minY + Math.random() * (maxY - minY); }
+      } else {
+        if (G.pointer && canHover) {
+          const dx = x + bw / 2 - G.pointer[0];
+          const dy = y + bh / 2 - G.pointer[1];
+          const d = Math.hypot(dx, dy);
+          if (d < 230 && d > 1) { vx += (dx / d) * 2200 * dt; vy += (dy / d) * 2200 * dt; }
+        }
+        ang = Math.atan2(vy, vx) + (Math.random() - 0.5) * 2.4 * dt;
+        vx = Math.cos(ang) * speed;
+        vy = Math.sin(ang) * speed;
+        x += vx * dt;
+        y += vy * dt;
+        if (x < minX) { x = minX; vx = Math.abs(vx); }
+        if (x > maxX) { x = maxX; vx = -Math.abs(vx); }
+        if (y < minY) { y = minY; vy = Math.abs(vy); }
+        if (y > maxY) { y = maxY; vy = -Math.abs(vy); }
+      }
+      b.style.transform = `translate(${x}px, ${y}px)`;
+      if (t - t0 > dur || G.chaseMisses >= G.chaseMissLimit) { G.runId++; onEnd(); return; }
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
+
+  async function chaseStart() {
+    play('whoosh');
+    plate('Attrape-moi');
+    say('Attrape-moi si tu peux !', 'proud');
+    chat('Allez, montre-moi ta mécanique.');
+    G.chaseMisses = 0;
+    G.chaseMissLimit = 5;
+    G.step = 'chaseRun';
+    startRun(1, 6000, chaseFakeStop);
+  }
+  async function chaseMiss() {
+    G.chaseMisses++;
+    const [cx, cy] = G.pointer && canHover ? G.pointer : dc();
+    missPop(cx, cy);
+    chaseMissTaunt();
+  }
+  function chaseFakeStop() {
+    if (!['chaseRun'].includes(G.step)) return;
+    G.step = 'chaseStop';
+    G.stopAt = performance.now();
+    G.wasFar = false;
+    plate('OK, j’arrête');
+    const r = big().getBoundingClientRect();
+    FX.dust(r.left + r.width / 2, r.top + r.height * 0.62, 16);
+    play('thud');
+    say('Bon, c’est bon, j’arrête.', 'calm');
+  }
+  async function chaseRestart() {
+    if (G.step !== 'chaseStop') return;
+    G.step = 'chaseRun2';
+    G.chaseMisses = 0;
+    G.chaseMissLimit = 6;
+    plate('Trop lent !');
+    play('whoosh');
+    FX.dust(...dc(), 12);
+    say('Tu dois être super nul à Rocket League, vu ta lenteur.', 'proud');
+    achieve('rl');
+    startRun(1.9, 6500, chaseTired);
+  }
+  function chaseTired() {
+    if (G.step !== 'chaseRun2') return;
+    G.step = 'chaseTired';
+    plate('Pause…');
+    const r = big().getBoundingClientRect();
+    FX.dust(r.left + r.width / 2, r.top + r.height * 0.62, 20);
+    FX.smoke(r.left + r.width / 2, r.top + 10, 6, 'rgba(220,230,240,.5)');
+    play('thud');
+    say('Bon. Là, j’arrête vraiment. J’ai un point de côté.', 'worried');
+    chat('Pause. Mon cardio est en Bronze.');
+  }
+  async function chaseCaught() {
+    play('pop');
+    const b = big();
+    const [cx, cy] = dc();
+    FX.stars(cx, cy, 22);
+    await UI.flip(b, () => {
+      b.classList.remove('chasing');
+      b.style.transform = '';
+      center();
+    }, { duration: 520 });
+    plate('Ne clique surtout PLUS');
+    say('Attrapé ! Enfin… je me suis laissé faire.', 'proud');
+    chat('GG. Je t’ai laissé gagner, évidemment.');
+    achieve('caught');
     G.step = 'reinforcements';
   }
 
@@ -423,7 +765,9 @@
     }
     await sleep(UI.rm ? 350 : 1850);
     say('Mes renforts sont arrivés. En parachute. Ils sont petits, mais ils ont un casque.', 'proud');
+    sys('Stagiaire_1 et Stagiaire_2 ont rejoint la partie.');
     chat('2 contre 1. Bienvenue dans ma ranked.');
+    later(() => chatAs('Stagiaire_1', 'on est là chef. On fait quoi déjà ?', 'p-stag', 'Équipe'), 1600);
     G.step = 'guards';
   }
   function onGuard(g) {
@@ -437,6 +781,7 @@
     FX.dust(gr.left + gr.width / 2, gr.bottom - 20, 12);
     if (!UI.rm) g.animate([{ transform: 'none' }, { transform: `translate(${side * 80}vw, -40px) rotate(${side * 40}deg)` }], { duration: 600, easing: 'ease-in', fill: 'forwards' });
     later(() => g.remove(), UI.rm ? 300 : 620);
+    sys(a ? 'Stagiaire_1 a quitté la partie (rage quit).' : 'Stagiaire_2 a quitté la partie (pas payé).');
     G.guards--;
     if (G.guards > 0) say('Il s’enfuit ! Revenez ! On avait dit qu’on se serrait les coudes ! Je n’ai pas de coudes.', 'panic');
     else later(() => { say('Mes renforts ont démissionné. Il me reste ma dignité. Et des procédures.', 'worried'); focusBig(); }, 700);
@@ -640,6 +985,7 @@
     later(() => chat('GG EZ.'), 600);
     $('#btn-contest', s).addEventListener('click', () => {
       play('stamp');
+      achieve('lost');
       chat('Contestation acceptée ? L’arbitre est acheté.');
       FX.flash('#ffffff', 260, 0.6);
       FX.burst(window.innerWidth / 2, window.innerHeight / 2, { count: 60, speed: 700, gravity: 500, life: 1.1, size: 6, colors: ['#3ce581', '#ffffff', '#0d6b55'] });
@@ -679,6 +1025,7 @@
     $('#btn-claim', s).addEventListener('click', (e) => {
       play('pop');
       chat('Ça se voit que tu cliques sur toutes les pubs.');
+      achieve('ad');
       const [bx, by] = FX.center(e.currentTarget);
       FX.burst(bx, by, { count: 40, speed: 520, gravity: 700, life: 1.2, size: 9, shape: 'rect', colors: ['#ffd84a', '#00b100', '#ffffff'] });
       s.querySelectorAll(':scope > :not(.confetti-box)').forEach((el) => el.remove());
@@ -769,6 +1116,7 @@
     focusBig();
     say('Trouvé ! Personne ne regarde jamais l’avatar. Bien joué. Enfin, mal joué : vous m’avez encore cliqué.', 'proud');
     chat('Trouvé ? T’as un wallhack, avoue.');
+    achieve('seek');
     G.step = 'update';
   }
 
@@ -838,18 +1186,20 @@
   async function crtOff() {
     play('crt');
     if (UI.rm) return;
+    // Uniquement des transformations : un filtre animé sur toute la page coûte trop cher.
     $('#app').animate([
-      { transform: 'none', filter: 'none' },
-      { transform: 'scale(1, .006)', filter: 'brightness(2.5)', offset: 0.55 },
-      { transform: 'scale(0, .006)', filter: 'brightness(4)' },
+      { transform: 'none', opacity: 1 },
+      { transform: 'scale(1, .006)', opacity: 1, offset: 0.55 },
+      { transform: 'scale(0, .006)', opacity: 0.6 },
     ], { duration: 560, easing: 'ease-in', fill: 'forwards' });
+    FX.flash('#ffffff', 300, 0.35);
     await sleep(560);
   }
   function crtOn() {
     const app = $('#app');
     app.getAnimations().forEach((a) => a.cancel());
     app.style.visibility = '';
-    if (!UI.rm) app.animate([{ transform: 'scale(1, .006)', filter: 'brightness(3)' }, { transform: 'none', filter: 'none' }], { duration: 320, easing: 'ease-out' });
+    if (!UI.rm) app.animate([{ transform: 'scale(1, .006)' }, { transform: 'none' }], { duration: 320, easing: 'ease-out' });
   }
 
   async function reboot() {
@@ -908,9 +1258,10 @@
       const bg = $('#sweep-bg');
       bg.classList.toggle('to-modern', !toRetro);
       bg.hidden = false;
-      bg.animate(toRetro
-        ? [{ clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(0 0 0 0)' }]
-        : [{ clipPath: 'inset(100% 0 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: D, easing: 'linear', fill: 'forwards' });
+      // Le cadre descend pendant que son contenu remonte : le fond paraît immobile et se dévoile.
+      const dir = toRetro ? -1 : 1;
+      bg.animate([{ transform: `translateY(${dir * 100}%)` }, { transform: 'translateY(0)' }], { duration: D, easing: 'linear', fill: 'forwards' });
+      bg.firstElementChild.animate([{ transform: `translateY(${-dir * 100}%)` }, { transform: 'translateY(0)' }], { duration: D, easing: 'linear', fill: 'forwards' });
       const bar = UI.el(`<div class="sweep-bar ${toRetro ? '' : 'up'}"><span>${toRetro ? 'Passage en 1998…' : 'Retour des couleurs…'}</span></div>`);
       $('#fx-layer').append(bar);
       bar.animate(toRetro
@@ -928,7 +1279,7 @@
     document.body.classList.add(to);
     regions.forEach((r) => r.classList.remove('t-modern', 't-retro'));
     const bg = $('#sweep-bg');
-    bg.getAnimations().forEach((a) => a.cancel());
+    bg.getAnimations({ subtree: true }).forEach((a) => a.cancel());
     bg.hidden = true;
   }
 
@@ -960,7 +1311,7 @@
     };
     // Traînée d'erreurs en diagonale, comme au bon vieux temps.
     const small = window.innerWidth < 640;
-    const n = small ? 7 : 16;
+    const n = small ? 7 : 13;
     const step = small ? 18 : 24;
     for (let i = 0; i < n; i++) {
       if (closed) break;
@@ -998,12 +1349,16 @@
   async function crash() {
     play('error');
     if (!UI.rm) {
+      // Glitch : déformations + flashs colorés (pas de filtre sur la page, trop coûteux).
       $('#app').animate([
-        { filter: 'none', transform: 'none' },
-        { filter: 'hue-rotate(90deg) contrast(1.6)', transform: 'translate(6px, -3px) skewX(4deg)' },
-        { filter: 'invert(1)', transform: 'translate(-8px, 2px)' },
-        { filter: 'none', transform: 'none' },
-      ], { duration: 420, iterations: 2 });
+        { transform: 'none' },
+        { transform: 'translate(6px, -3px) skewX(4deg)' },
+        { transform: 'translate(-8px, 2px) skewX(-3deg) scaleY(1.02)' },
+        { transform: 'none' },
+      ], { duration: 420, iterations: 2, easing: 'steps(4, end)' });
+      FX.flash('#00f0ff', 140, 0.3);
+      later(() => FX.flash('#ff2b6a', 140, 0.3), 260);
+      later(() => FX.flash('#ffffff', 120, 0.35), 560);
       await sleep(860);
     }
     // La page se fissure, puis éclate en morceaux.
@@ -1025,7 +1380,7 @@
       <p class="big-line">Oups.</p>
       <p class="sub-line">Cette page a rencontré un problème. Code d’erreur : TROP_DE_CLICS.</p>
       <button class="btn" type="button" data-count id="btn-reload">Recharger la page</button>`, 'La page a planté');
-    later(() => chat('T’as fait planter le jeu. Speedrunner, va.'), 500);
+    later(() => { chat('T’as fait planter le jeu. Speedrunner, va.'); achieve('crash'); }, 500);
     $('#btn-reload', s).addEventListener('click', async () => {
       s.innerHTML = fr('<div class="spinner" aria-hidden="true"></div><p class="sub-line">Rechargement…</p>');
       play('seek');
@@ -1065,11 +1420,12 @@
     setTitle('Ne clique surtout PLUS');
     say('Voilà, remise à l’endroit. Je sais tout réparer. Sauf moi.', 'calm');
     G.step = 'gravity';
+    later(voteKick, 1200);
   }
 
   /* ================= Acte 5 : la démesure ================= */
   async function gravity() {
-    const els = [...$$('.topbar > *'), $('#voice'), $('.foot')];
+    const els = [...$$('.topbar > *'), $('#voice'), $('#quickchat'), $('.foot')].filter((el) => el && !el.hidden);
     play('powerdown');
     if (UI.rm) {
       els.forEach((el) => el.classList.add('fallen'));
@@ -1121,11 +1477,15 @@
       let x;
       let y;
       let tries = 0;
+      // Jamais sous le bouton, les notifications, la bulle ou les succès.
+      const small = window.innerWidth < 640;
+      const yMax = window.innerHeight - (small ? 300 : 210);
       do {
         x = 40 + Math.random() * (window.innerWidth - 80);
-        y = 90 + Math.random() * (window.innerHeight - 200);
+        y = 130 + Math.random() * Math.max(60, yMax - 130);
         tries++;
-      } while (tries < 20 && x > br.left - 40 && x < br.right + 40 && y > br.top - 40 && y < br.bottom + 40);
+      } while (tries < 30 && ((x > br.left - 40 && x < br.right + 40 && y > br.top - 40 && y < br.bottom + 40)
+        || (!small && x < 380 && y < 270) || (!small && x > window.innerWidth - 400 && y < 260)));
       const c = UI.el('<button class="minibtn cousin" type="button" data-count aria-label="Cousin du bouton"><span class="mini-base" aria-hidden="true"><span class="mini-dome"></span></span></button>');
       Object.assign(c.style, { left: x + 'px', top: y + 'px' });
       $('#fx-layer').append(c);
@@ -1145,6 +1505,8 @@
       await sleep(UI.rm ? 0 : 75);
     }
     G.step = 'cousinsWait';
+    sys(`Cousin_Kevin et ${n - 1} autres ont rejoint la partie.`);
+    later(() => chatAs('Cousin_Kevin', 'on est venus pour les biscuits.', 'p-cousin'), 900);
     idle('cousinsWait', 12000, 'Cliquez sur un cousin, pour voir. Non. Ne faites pas ça.', 'worried');
   }
   async function cousinsWait() {
@@ -1170,7 +1532,9 @@
     await sleep(500);
     focusBig();
     say(`Vous avez cliqué sur un cousin, et les ${cs.length} sont partis en vacances. Sans moi. Comme d’habitude.`, 'worried');
+    sys('Cousin_Kevin a été expulsé (motif : vacances).');
     chat(`${cs.length} éliminations d’un coup. Je te signale pour aimbot.`);
+    achieve('family');
     G.flags.popping = false;
     G.step = 'selfDestruct';
   }
@@ -1206,6 +1570,9 @@
       FX.smoke(px, py - 60, 6, 'rgba(120,120,120,.6)');
       panel.innerHTML = fr('<p class="selfd-n">0</p><p class="selfd-pouf">pouf.</p>');
       play('crumple');
+      // Le bouton rage-quit sa propre partie… puis revient.
+      sys('Bouton a quitté la partie (rage quit).');
+      later(() => { sys('Bouton a rejoint la partie.'); chat('J’avais oublié que c’était ma partie.'); }, 1700);
       await sleep(1500);
       panel.innerHTML = fr('<p class="selfd-t">Autodestruction en panne.</p><p class="selfd-pouf">Comme tout ici.</p>');
       play('sad');
@@ -1233,7 +1600,7 @@
       cancel.style.setProperty('--cy', (25 + Math.random() * 50) + '%');
       cancel.style.setProperty('--cs', String(Math.max(0.55, 1 - k * 0.15)));
       say(k === 1 ? 'Annuler accélère l’autodestruction. Petit souci de câblage.' : 'Encore plus vite, donc. Merci pour votre aide.', 'panic');
-      if (k === 1) chat('T’appuies sur Annuler comme sur ton ulti : au hasard.');
+      if (k === 1) { chat('T’appuies sur Annuler comme sur ton ulti : au hasard.'); achieve('arson'); }
       show();
     });
     G.step = 'selfdRunning';
@@ -1267,6 +1634,7 @@
       ? 'Cinq secondes sans cliquer ! Record absolu de la page. Voici votre cadeau.'
       : 'Vous n’avez pas tenu. Je vous offre le cadeau quand même. Je suis faible.', held ? 'proud' : 'worried');
     chat(held ? '5 secondes sans cliquer. Tu dormais ?' : 'Pas tenu 5 secondes. T’es pas prêt pour le mode compétitif.');
+    achieve(held ? 'monk' : 'noself');
     big().classList.add('gone');
     const gift = UI.el(`<button class="gift" type="button" data-count aria-label="Ouvrir le cadeau">
       <span class="gift-box" aria-hidden="true"></span><span class="gift-lid" aria-hidden="true"><span class="gift-bow"></span></span>
@@ -1407,6 +1775,14 @@
           focusBig();
           say('La justice a parlé. La justice, c’est encore moi. J’ai beaucoup de casquettes. Et un casque, prêté par un stagiaire.', 'proud');
           G.step = 'grow1';
+          // Le bouton écrit dans le chat… en votre nom.
+          later(async () => {
+            const typing = chatLine('<i>Vous êtes en train d’écrire…</i>', 'typing', 0);
+            await sleep(1900);
+            typing.remove();
+            chatAs('Vous', 'je reconnais que le bouton est meilleur que moi.', 'p-vous');
+            later(() => sys('Message rédigé par le bouton en votre nom. Il le pense pour vous.'), 1300);
+          }, 1400);
         });
       });
     });
@@ -1442,7 +1818,7 @@
   }
 
   /* ================= La chute ================= */
-  const REGIONS = () => [$('.topbar'), $('#arena'), $('#voice'), $('.foot')];
+  const REGIONS = () => [$('.topbar'), $('#arena'), $('#voice'), $('#quickchat'), $('.foot')].filter((el) => el && !el.hidden);
 
   async function finale() {
     G.step = 'falling';
@@ -1454,7 +1830,7 @@
     play('boom');
     play('crack');
     big().classList.add('pressed');
-    const cracks = FX.cracks(x, y, { n: 15, reach: 1.1 });
+    const cracks = FX.cracks(x, y, { n: 12, reach: 0.95 });
     FX.sparks(x, y, 50);
     FX.flash('#ffffff', 220, 0.65);
     FX.shake(24, 800);
@@ -1466,6 +1842,7 @@
     FX.freeze(false);
     document.body.classList.remove('frozen');
     // Coupure de courant, zone par zone.
+    document.body.classList.add('lights-off');
     for (const r of REGIONS()) {
       r.classList.add('region-dark');
       const [rx, ry] = FX.center(r);
@@ -1487,8 +1864,10 @@
     play('powerdown');
     G.globe.off(2800);
     [500, 1300, 2100].forEach((t) => later(() => play('zap'), t));
+    later(() => sys('Le_Wi-Fi_du_voisin a quitté la partie.'), 1400);
     await sleep(3100);
     s.insertAdjacentHTML('beforeend', fr('<p class="big-line fade-in">Vous avez éteint Internet.</p>'));
+    later(() => achieve('internet'), 800);
     await sleep(2300);
     s.insertAdjacentHTML('beforeend', fr('<p class="sub-line fade-in">Pas votre Internet. Tout Internet.</p>'));
     later(() => chat('Ton ping n’a jamais été aussi bas.'), 900);
@@ -1507,6 +1886,10 @@
     $$('#screen p').forEach((p) => p.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: 'forwards' }));
     play('rise');
     if (G.globe) G.globe.on(1700);
+    later(() => {
+      sys('Le_Wi-Fi_du_voisin a rejoint la partie.');
+      later(() => chatAs('Le_Wi-Fi_du_voisin', 'la prochaine fois, je change de mot de passe.', 'p-wifi'), 900);
+    }, 900);
     await sleep(UI.rm ? 600 : 1900);
     play('success');
     const gl = $('#globe');
@@ -1514,7 +1897,8 @@
     await sleep(900);
     if (G.globe) { G.globe.stop(); G.globe = null; }
     hideScreen();
-    REGIONS().forEach((r) => r.classList.remove('region-dark'));
+    $$('.region-dark').forEach((r) => r.classList.remove('region-dark'));
+    document.body.classList.remove('lights-off');
     await bootLines([
       ['Redémarrage d’Internet…', ''],
       ['Vidéos de chats .............. ', 'restaurées'],
@@ -1545,6 +1929,7 @@
         <li>1 Internet éteint, puis rallumé.</li>
         <li>Temps passé à désobéir : ${fmtDur(dur)}.</li>
         <li>Rang obtenu : ${rank(dur)}.</li>
+        <li>Succès : ${G.ach.size} sur ${Object.keys(ACH).length + 1}. Manquant : « Ne pas cliquer » (0 % des joueurs).</li>
       </ul>
       <p class="callback">Il ne s’est rien passé de grave. À part Internet.</p>`);
     end.hidden = false;
@@ -1599,11 +1984,14 @@
     if (G && G.globe) G.globe.stop();
     FX.clear();
     FX.freeze(false);
-    REGIONS().forEach((r) => r && r.classList.remove('region-dark'));
+    $$('.region-dark').forEach((r) => r.classList.remove('region-dark'));
     UI.closeAllWins();
     $('#toasts').innerHTML = '';
     $('#fx-layer').innerHTML = '';
     $('#chat').innerHTML = '';
+    $('#achievements').innerHTML = '';
+    $('#quickchat').hidden = true;
+    $$('#quickchat button').forEach((b) => { b.disabled = false; });
     hideScreen();
     $('#boot').hidden = true;
     $('#catcher').hidden = true;
@@ -1629,8 +2017,11 @@
     idle('freeze', 22000, 'Personne ne clique jamais. C’est pour ça que je suis si détendu.', 'calm');
     // Inactivité en cours de partie : une pique dans le chat.
     UI.every(() => {
-      if (!G.clicks || G.busy || G.flags.idleTaunted || screenOpen() || ['replay', 'falling', 'dealRunning'].includes(G.step)) return;
-      if (performance.now() - G.lastClickAt > 18000) { G.flags.idleTaunted = true; taunt('idle'); }
+      if (!G.clicks || G.busy || screenOpen() || ['replay', 'falling', 'dealRunning'].includes(G.step)) return;
+      const since = performance.now() - G.lastClickAt;
+      // Au bout de 30 s, le curseur fantôme vient cliquer à votre place (deux fois maximum).
+      if (since > 30000 && G.autoClicks < 2 && AUTO_OK.has(G.step) && !UI.topWin()) { ghostClick(); return; }
+      if (!G.flags.idleTaunted && since > 18000) { G.flags.idleTaunted = true; taunt('idle'); achieve('afk'); }
     }, 3000);
     if (isReplay) focusBig();
   }
@@ -1650,6 +2041,10 @@
 
   setMuted(UI.params.has('muet') || STORE.get('muted', false), false);
   $('#btn-mute').addEventListener('click', () => setMuted(!window.Sfx.isMuted(), true));
+  $('#quickchat').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-qc]');
+    if (b && !b.disabled) onQuickChat(b.dataset.qc);
+  });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       const w = UI.topWin();
@@ -1658,6 +2053,7 @@
         G.flags.esc = true;
         say('Échap ne marche pas sur moi. J’ai un abonnement.', 'proud');
         chat('Échap ? Y a pas de pause, c’est du multijoueur.');
+        achieve('esc');
       }
       return;
     }
