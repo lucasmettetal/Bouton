@@ -34,6 +34,11 @@
 
   // Le son ne démarre qu'après un geste de l'utilisateur (et jamais en mode muet).
   const unlock = () => { if (!muted) getCtx(); };
+  // Préchauffage : on crée le contexte audio (en veille) pendant un temps mort après le chargement,
+  // pour que le premier clic n'ait pas à le faire (cela peut prendre plusieurs dizaines de ms).
+  const prewarm = () => { if (!muted && !ctx) getCtx(); };
+  if ('requestIdleCallback' in window) window.requestIdleCallback(prewarm, { timeout: 2500 });
+  else setTimeout(prewarm, 1500);
   window.addEventListener('pointerdown', unlock, { passive: true });
   window.addEventListener('keydown', unlock);
 
