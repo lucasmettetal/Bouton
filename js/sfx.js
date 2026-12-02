@@ -224,6 +224,11 @@
       for (let i = 0; i < 6; i++) tone({ type: 'square', f: 80 + Math.random() * 900, d: 0.035, v: 0.07, at: i * 0.03 });
       noise({ type: 'highpass', f: 3500, d: 0.18, v: 0.16 });
     },
+    // Message dans le chat.
+    chat() {
+      tone({ f: 1250, d: 0.05, v: 0.07 });
+      tone({ f: 1660, d: 0.07, v: 0.06, at: 0.06 });
+    },
     sparkle() {
       for (let i = 0; i < 7; i++) tone({ f: 1600 + Math.random() * 2400, d: 0.22, v: 0.045, at: i * 0.045 });
     },

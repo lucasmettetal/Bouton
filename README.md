@@ -11,6 +11,8 @@ Ordre des gags :
 
 Vient ensuite la chute, puis un bilan avec une scène après le générique.
 
+Trash talk : poli quand il parle, le bouton se lâche dans un chat façon jeu en ligne (« Ça se voit que t'es un joueur de Rocket League. »). Il réagit aux gags, au clic frénétique, à l'inactivité, au clic droit, à Échap, au changement d'onglet et à la coupure du son. Le bilan donne un rang de joueur.
+
 Trolls de fond : le titre de l'onglet change au fil des gags (et supplie quand on change d'onglet), le compteur commente le nombre de clics, le clic droit compte aussi, la touche Échap est moquée, et le bouton tremble quand la souris s'approche.
 
 Site statique en HTML, CSS et JavaScript natifs : aucun backend, aucune dépendance, aucune donnée collectée. Les sons sont synthétisés en Web Audio après le premier clic.
