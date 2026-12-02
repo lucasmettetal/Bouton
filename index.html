@@ -13,6 +13,7 @@
   <script src="js/sfx.js" defer></script>
   <script src="js/ui.js" defer></script>
   <script src="js/fx.js" defer></script>
+  <script src="js/voice.js" defer></script>
   <script src="js/game.js" defer></script>
 </head>
 <body class="t-modern">
@@ -20,6 +21,11 @@
     <header class="topbar" data-sweep>
       <h1 class="site-title">Ne clique surtout pas</h1>
       <p class="counter" id="counter"><b id="count">0</b> <span id="count-lbl">clic interdit</span></p>
+      <span class="challenge-chip" id="challenge-chip" hidden></span>
+      <button class="tool tool-voice" id="btn-voice" type="button" aria-pressed="true" hidden>
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8 4h8a4 4 0 0 1 4 4v4a4 4 0 0 1-4 4h-5l-4 4v-4.5A4 4 0 0 1 4 12V8a4 4 0 0 1 4-4z"/><path class="v-off" d="M4 4l16 16"/></svg>
+        <span>Voix</span>
+      </button>
       <button class="tool tool-mute" id="btn-mute" type="button" aria-pressed="false">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path class="snd-on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="snd-off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
         <span>Muet</span>

@@ -236,6 +236,16 @@
       tone({ f: 1250, d: 0.05, v: 0.07 });
       tone({ f: 1660, d: 0.07, v: 0.06, at: 0.06 });
     },
+    // Battement grave du boss final.
+    pulse() {
+      tone({ f: 62, f2: 38, d: 0.22, v: 0.4 });
+      tone({ f: 124, f2: 70, d: 0.08, v: 0.12 });
+    },
+    // Coup porté au boss.
+    hit() {
+      noise({ type: 'lowpass', f: 1400, d: 0.07, v: 0.35, a: 0.002 });
+      tone({ type: 'square', f: 220, f2: 90, d: 0.09, v: 0.1 });
+    },
     // Succès débloqué.
     achievement() {
       tone({ type: 'triangle', f: 784, d: 0.12, v: 0.11 });
