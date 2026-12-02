@@ -1,0 +1,56 @@
+/* Mode 1998 : palette réduite, coins carrés, ombres pleines, police à chasse fixe.
+   .t-retro se pose sur une zone pendant le balayage, puis sur <body>. */
+
+.t-retro {
+  --bg: #1d5c5c;
+  --bg-grid: #216565;
+  --surface: #cdc7b5;
+  --surface-2: #bdb7a3;
+  --ink: #000000;
+  --ink-2: #2e2e2e;
+  --line: #000000;
+  --brand: #1a1a78;
+  --brand-ink: #ffffff;
+  --red: #a00000;
+  --r-l: 0px;
+  --r-m: 0px;
+  --r-pill: 0px;
+  --shadow: 4px 4px 0 #000;
+  --shadow-s: 2px 2px 0 #000;
+  --btn-bg: #cdc7b5;
+  --btn-ink: #000000;
+  --btn-line: #000000;
+  --btn-hi: #f6f2e6;
+  --btn-lo: #6b6656;
+  --voice-bg: #000000;
+  --voice-ink: #ffd84a;
+  --font-ui: "Lucida Console", "Courier New", "DejaVu Sans Mono", monospace;
+  --focus: #ffd84a;
+  font-family: var(--font-ui);
+}
+body.t-retro {
+  background-color: #1d5c5c;
+  background-image: conic-gradient(#1d5c5c 25%, #216565 0 50%, #1d5c5c 0 75%, #216565 0);
+  background-size: 4px 4px;
+}
+.t-retro.topbar, .t-retro .topbar { border-top: 0; border-bottom: 2px solid #000; }
+.t-retro .counter { border: 2px solid #000; background: var(--surface); }
+.t-retro .btn, .t-retro .tool { border-width: 2px; }
+
+/* Le gros bouton devient un bouton carré de 1998 */
+.t-retro .bigbtn-base { border-radius: 0; background: #8d8877; box-shadow: 6px 6px 0 #000; }
+.t-retro .bigbtn-base::before { border-radius: 0; inset: 12px; background: #cdc7b5; box-shadow: inset 3px 3px 0 #f6f2e6, inset -3px -3px 0 #6b6656; }
+.t-retro .bigbtn-dome { border-radius: 0; background: #a00000; box-shadow: 0 8px 0 #500000; }
+.t-retro .bigbtn-dome::after { border-radius: 0; left: 12%; top: 10%; width: 30%; height: 12%; background: #ff5555; transform: none; }
+.t-retro .bigbtn-plate { border-radius: 0; border: 2px solid #000; background: #cdc7b5; font-family: var(--font-ui); }
+.t-retro .voice-text { border: 2px solid #000; }
+.t-retro .voice-name { color: #57e389; }
+.t-retro .avatar { border-radius: 0; background: #a00000; border: 2px solid #000; box-shadow: none; }
+.t-retro .progress { border: 2px solid #000; }
+.t-retro .foot { color: #cfe; }
+
+body.t-retro .voice-text { text-transform: uppercase; font-size: .9rem; }
+body.t-retro .win { border: 2px solid #000; box-shadow: 6px 6px 0 #000; }
+body.t-retro .win-bar { background: #1a1a78; color: #fff; border-bottom: 2px solid #000; }
+body.t-retro .win-x { border: 2px solid #000; background: #cdc7b5; color: #000; width: 30px; height: 30px; }
+body.t-retro .toast { border: 2px solid #000; box-shadow: 4px 4px 0 #000; }
